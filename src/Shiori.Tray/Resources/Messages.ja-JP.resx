@@ -1,0 +1,80 @@
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="Checking">
+    <value>確認中</value>
+  </data>
+  <data name="Config">
+    <value>設定フォルダーを開く</value>
+  </data>
+  <data name="ConfirmStart">
+    <value>Shiori MCPサーバーを起動しますか？</value>
+  </data>
+  <data name="ConfirmStop">
+    <value>Shiori MCPサーバーを停止しますか？接続中のAIクライアントは切断されます。</value>
+  </data>
+  <data name="Error">
+    <value>エラーが発生しました。インストール先のlogsフォルダーにあるshiori-tray.logを確認してください。</value>
+  </data>
+  <data name="Exit">
+    <value>トレイを終了（サーバーは継続）</value>
+  </data>
+  <data name="Logs">
+    <value>ログフォルダーを開く</value>
+  </data>
+  <data name="Refresh">
+    <value>状態確認</value>
+  </data>
+  <data name="Running">
+    <value>稼働中</value>
+  </data>
+  <data name="Server">
+    <value>MCPサーバー</value>
+  </data>
+  <data name="Start">
+    <value>起動</value>
+  </data>
+  <data name="Stop">
+    <value>停止</value>
+  </data>
+  <data name="Stopped">
+    <value>停止中</value>
+  </data>
+  <data name="Unmanaged">
+    <value>このサーバーはトレイからの制御に対応していません。更新後に停止できます。</value>
+  </data>
+  <data name="ErrorState">
+    <value>異常</value>
+  </data>
+  <data name="StartupTimeout">
+    <value>サーバーの起動を120秒待ちましたが、完了を確認できませんでした。logsフォルダーのサーバーログを確認し、「状態確認」で再確認してください。</value>
+  </data>
+  <data name="Indexes">
+    <value>インデックス</value>
+  </data>
+  <data name="IndexNone">
+    <value>登録されたインデックスはありません</value>
+  </data>
+  <data name="IndexUnavailable">
+    <value>インデックス一覧を取得できません</value>
+  </data>
+  <data name="IndexNotIndexed">
+    <value>未作成</value>
+  </data>
+  <data name="IndexBuilding">
+    <value>インデックス作成中{0}</value>
+  </data>
+  <data name="IndexRebuilding">
+    <value>インデックス再構築中{0}</value>
+  </data>
+  <data name="IndexInterrupted">
+    <value>インデックス作成中断{0}</value>
+  </data>
+  <data name="IndexItem">
+    <value>{0}（{1}）</value>
+  </data>
+</root>

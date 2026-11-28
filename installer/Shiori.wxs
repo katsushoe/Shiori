@@ -32,7 +32,7 @@
     <Property Id="AUTOSTART" Value="1" />
     <Property Id="SHIORI_LANGUAGE" Value="en-US" />
 
-    <Icon Id="ShioriExeIcon" SourceFile="$(var.SourceDirectory)\bin\shiori.exe" />
+    <Icon Id="ShioriExeIcon" SourceFile="$(var.SourceDirectory)\bin\Shiori.Tray.exe" />
     <Property Id="ARPPRODUCTICON" Value="ShioriExeIcon" />
     <Property Id="ARPHELPLINK" Value="https://github.com/katsushoe/Shiori/issues" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/katsushoe/Shiori" />
@@ -95,9 +95,9 @@
     </Component>
 
     <!--
-      Per-user "run at logon" entry. Runs shiori.exe hidden (no console
-      window) via a PowerShell wrapper, matching the manual dev-machine
-      startup task this installer feature replaces. Only installed when
+      Per-user "run at logon" entry. The Windows GUI tray application
+      starts or attaches to the MCP server without a console window.
+      Only installed when
       AUTOSTART = "1" (see AutostartDlg).
     -->
     <Component Id="AutostartRegistry" Directory="BINFOLDER" Guid="6e2df6a4-6a26-4f6a-9b7a-2c9f3a1f7c3a" Condition='AUTOSTART = "1"'>
@@ -105,8 +105,18 @@
                       Key="Software\Microsoft\Windows\CurrentVersion\Run"
                       Name="Shiori"
                       Type="string"
-                      Value="powershell.exe -NoProfile -WindowStyle Hidden -Command &quot;Start-Process -FilePath '[BINFOLDER]shiori.exe' -ArgumentList 'serve' -WorkingDirectory '[BINFOLDER]' -WindowStyle Hidden&quot;"
+                      Value="&quot;[BINFOLDER]Shiori.Tray.exe&quot;"
                       KeyPath="yes" />
+    </Component>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ShioriMenuFolder" Name="Shiori" />
+    </StandardDirectory>
+    <Component Id="TrayShortcut" Directory="ShioriMenuFolder" Guid="bdff513b-b92b-498e-881d-6dd83a4ca3c5">
+      <Shortcut Id="TrayStartMenu" Name="Shiori" Target="[BINFOLDER]Shiori.Tray.exe"
+                WorkingDirectory="BINFOLDER" Icon="ShioriExeIcon" />
+      <RemoveFolder Id="RemoveShioriMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\Akatsukisoft\Shiori\Components" Name="TrayShortcut" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <!--
@@ -147,6 +157,7 @@
       <ComponentRef Id="PathEnvironment" />
       <ComponentRef Id="RegistryKeyPath" />
       <ComponentRef Id="AutostartRegistry" />
+      <ComponentRef Id="TrayShortcut" />
     </Feature>
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
@@ -214,7 +225,7 @@
                  Property="AUTOSTART" CheckBoxValue="1"
                  Text="Start Shiori automatically when I log on" />
         <Control Id="AutostartNote" Type="Text" X="35" Y="80" Width="310" Height="30" Transparent="yes" NoPrefix="yes">
-          <Text Value="Runs the Shiori MCP server in the background at each logon (recommended). You can change this later by editing the registry Run entry, or by reinstalling with this option unchecked." />
+          <Text Value="Runs the Shiori tray application and MCP server at each logon (recommended). Clear this option to start Shiori manually from the Start menu." />
         </Control>
 
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />

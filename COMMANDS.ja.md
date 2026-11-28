@@ -48,6 +48,7 @@ shiori workspace add <絶対ディレクトリ>
 shiori workspace list
 shiori workspace remove <名前、ID、絶対ディレクトリ>
 shiori doctor
+shiori stats [--days <1-3650>]
 shiori config claude [--port <1-65535>] [--name <サーバー名>]
 shiori config codex [--port <1-65535>] [--name <サーバー名>]
 shiori config init [--language <en-US|ja-JP>]
@@ -68,6 +69,9 @@ shiori mcp [--port <1-65535>]
 `workspace remove`は登録とインデックスの両方を削除します。
 移行した複数ワークスペースで名前が重複する場合は、IDまたは絶対パスを指定します。
 
+`stats`は`serve`が保存したMCPツールの使用統計を出力します。内容は`usage_stats`
+ツールと同じです。`--days`を指定すると直近の日数に絞り込みます。
+
 ## MCPツール
 
 - `get_version`: 稼働中のShiori名とバージョンを返します。
@@ -86,10 +90,12 @@ shiori mcp [--port <1-65535>]
 - `index_build`: ワークスペースのインデックスを作成して公開します。
 - `index_rebuild`: ワークスペースのインデックスを再構築して置換します。
 - `doctor`: Native、SQLite、ディレクトリ、設定、Token、ワークスペースを診断します。
+- `usage_stats`: ツールごとの呼び出し回数、エラー数、キャンセル数と、応答時間の
+  平均・95パーセンタイル・最大値を返します。`days`で直近の日数に絞り込みます。
 - `config_claude`: Claude Code用MCP設定を生成します。
 - `config_codex`: Codex用MCP設定を生成します。
 
-検索4 Toolと診断・設定3 Toolは読み取り専用です。ワークスペースおよび
+検索4 Toolと診断・統計・設定4 Toolは読み取り専用です。ワークスペースおよび
 インデックス管理ToolはローカルSQLiteを変更し、全MCP要求と同じBearer Tokenを
 必要とします。`workspace_add`はファイルシステムのアクセス境界を拡張します。
 `serve`と`mcp`はMCPホストとその中継ブリッジを起動するためCLI専用です。

@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "shiori-engine"
-version = "2.4.2"
+version = "2.5.3"
 dependencies = [
  "ignore",
  "rusqlite",

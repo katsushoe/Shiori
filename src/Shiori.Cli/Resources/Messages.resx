@@ -30,6 +30,7 @@
   shiori workspace list
   shiori workspace remove &lt;name-or-id-or-absolute-directory&gt;
   shiori doctor
+  shiori stats [--days &lt;1-3650&gt;]
   shiori config claude [--port &lt;1-65535&gt;] [--name &lt;server-name&gt;]
   shiori config codex [--port &lt;1-65535&gt;] [--name &lt;server-name&gt;]
   shiori config init [--language &lt;en-US|ja-JP&gt;]

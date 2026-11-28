@@ -3,8 +3,10 @@
     <Project Path="src/Shiori.Core/Shiori.Core.csproj" />
     <Project Path="src/Shiori.Native/Shiori.Native.csproj" />
     <Project Path="src/Shiori.Cli/Shiori.Cli.csproj" />
+    <Project Path="src/Shiori.Tray/Shiori.Tray.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Shiori.Core.Tests/Shiori.Core.Tests.csproj" />
+    <Project Path="tests/Shiori.Tray.Tests/Shiori.Tray.Tests.csproj" />
   </Folder>
 </Solution>

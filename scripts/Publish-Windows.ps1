@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.4.2",
+    [string]$Version = "2.5.3",
     [switch]$SkipInstaller
 )
 
@@ -13,6 +13,11 @@ $binaryDirectory = Join-Path $publishDirectory "bin"
 $archivePath = Join-Path $artifactsRoot "$packageName.zip"
 $nativeDirectory = Join-Path $repoRoot "native\shiori-engine"
 $nativeLibrary = Join-Path $nativeDirectory "target\release\shiori_engine.dll"
+
+if (-not [IO.Path]::GetFullPath($publishDirectory).StartsWith(
+    [IO.Path]::GetFullPath($artifactsRoot).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Publish directory must be inside the repository artifacts directory."
+}
 
 if (Test-Path -LiteralPath $publishDirectory) {
     Remove-Item -LiteralPath $publishDirectory -Recurse -Force
@@ -40,6 +45,26 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item -LiteralPath $nativeLibrary -Destination $binaryDirectory
+$trayDirectory = Join-Path $artifactsRoot "shiori-tray-publish"
+if (Test-Path -LiteralPath $trayDirectory) {
+    # This fixed directory is directly under the repository artifacts directory.
+    $resolvedTrayDirectory = (Resolve-Path -LiteralPath $trayDirectory).Path
+    if (-not [string]::Equals($resolvedTrayDirectory,
+        [IO.Path]::GetFullPath((Join-Path $artifactsRoot 'shiori-tray-publish')), [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Unexpected tray publish directory."
+    }
+    Remove-Item -LiteralPath $resolvedTrayDirectory -Recurse -Force
+}
+dotnet publish (Join-Path $repoRoot "src\Shiori.Tray\Shiori.Tray.csproj") `
+    --configuration Release `
+    --runtime win-x64 `
+    --output $trayDirectory `
+    --disable-build-servers `
+    --self-contained true
+if ($LASTEXITCODE -ne 0) {
+    throw "Tray publish failed with exit code $LASTEXITCODE."
+}
+Copy-Item -Path (Join-Path $trayDirectory "*") -Destination $binaryDirectory -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $publishDirectory
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $publishDirectory
 Copy-Item -LiteralPath (Join-Path $repoRoot "CHANGELOG.md") -Destination $publishDirectory

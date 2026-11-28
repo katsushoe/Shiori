@@ -26,6 +26,7 @@ static async Task<int> RunAsync(string[] arguments)
             "config" => RunConfig(arguments[1..]),
             "workspace" => await RunWorkspaceAsync(arguments[1..]).ConfigureAwait(false),
             "doctor" => await DoctorRunner.RunAsync().ConfigureAwait(false),
+            "stats" => await RunStatsAsync(arguments[1..]).ConfigureAwait(false),
             "serve" => await RunServerAsync(arguments[1..]).ConfigureAwait(false),
             "mcp" => await RunBridgeAsync(arguments[1..]).ConfigureAwait(false),
             _ => Fail(CliText.Format("UnknownCommand", arguments[0])),
@@ -40,6 +41,25 @@ static async Task<int> RunAsync(string[] arguments)
 static int RunVersion()
 {
     WriteJson(ShioriTools.GetVersion());
+    return 0;
+}
+
+static async Task<int> RunStatsAsync(string[] arguments)
+{
+    var value = GetOption(arguments, "--days");
+    int? days = null;
+    if (value is not null)
+    {
+        if (!int.TryParse(value, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            return Fail("--days must be from 1 to 3650.");
+        }
+        days = parsed;
+    }
+
+    var since = ShioriTools.GetUsageSince(days, DateTimeOffset.UtcNow);
+    WriteJson(await new ToolUsageStore().GetReportAsync(since).ConfigureAwait(false));
     return 0;
 }
 

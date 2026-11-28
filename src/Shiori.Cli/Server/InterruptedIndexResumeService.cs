@@ -20,6 +20,15 @@ internal sealed class InterruptedIndexResumeService(
 
             try
             {
+                if (IndexBuildLock.IsHeld(WorkspaceRegistry.GetDataRoot(), workspace.Id) == true)
+                {
+                    // A manual or scheduled build is still running; starting another would
+                    // collide with it on the same staging generation.
+                    logger.LogInformation(
+                        "Index build for {WorkspacePath} is already running; not resuming.",
+                        workspace.Path);
+                    continue;
+                }
                 if (OperatingSystem.IsWindows())
                 {
                     logger.LogInformation(

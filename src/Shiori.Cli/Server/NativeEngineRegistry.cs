@@ -61,7 +61,17 @@ public sealed class NativeEngineRegistry : IWorkspaceEngineProvider, IDisposable
             path => new Lazy<IShioriEngine>(
                 () => NativeShioriEngine.Open(path, _options),
                 LazyThreadSafetyMode.ExecutionAndPublication));
-        return lazyEngine.Value;
+        try
+        {
+            return lazyEngine.Value;
+        }
+        catch (ShioriEngineException)
+        {
+            // Lazy caches exceptions. Allow a later request to retry a failed
+            // open, without removing a replacement inserted by another request.
+            _engines.TryRemove(KeyValuePair.Create(canonicalPath, lazyEngine));
+            throw;
+        }
     }
 
     /// <inheritdoc />

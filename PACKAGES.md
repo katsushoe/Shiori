@@ -1,7 +1,9 @@
 # PACKAGES.md Version
-2026.09.24
+2026.11.26
 
 # Change History
+
+- 2026.11.26: Added Windows Forms tray host and its tests; no new third-party runtime packages.
 
 - 2026.08.17
 - 2026.09.24
@@ -17,6 +19,8 @@ purpose, sources, and update policy.
 | :--- | :--- | :--- |
 | `src/Shiori.Cli/Shiori.Cli.csproj` | `net10.0` | NuGet `PackageReference` |
 | `tests/Shiori.Core.Tests/Shiori.Core.Tests.csproj` | `net10.0` | NuGet `PackageReference` |
+| `src/Shiori.Tray/Shiori.Tray.csproj` | `net10.0-windows` | Windows Forms SDK, project reference to CLI |
+| `tests/Shiori.Tray.Tests/Shiori.Tray.Tests.csproj` | `net10.0-windows` | Same test packages as Core.Tests |
 | `native/shiori-engine/Cargo.toml` | Rust 2024 | Cargo dependencies |
 
 # Package Sources

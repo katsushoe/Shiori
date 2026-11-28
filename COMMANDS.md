@@ -55,6 +55,7 @@ shiori workspace add <absolute-directory>
 shiori workspace list
 shiori workspace remove <name-or-id-or-absolute-directory>
 shiori doctor
+shiori stats [--days <1-3650>]
 shiori config claude [--port <1-65535>] [--name <server-name>]
 shiori config codex [--port <1-65535>] [--name <server-name>]
 shiori config init [--language <en-US|ja-JP>]
@@ -74,6 +75,9 @@ it so upgrades keep existing settings.
 while showing progress in the console. Registered workspaces are the MCP access
 boundary. `workspace remove` deletes both the registration and its index.
 If a name matches multiple migrated workspaces, use the workspace ID or absolute path.
+
+`stats` prints the MCP tool usage statistics saved by `serve`, the same report as
+the `usage_stats` tool. `--days` limits it to the most recent days.
 
 ## MCP tools
 
@@ -96,10 +100,13 @@ If a name matches multiple migrated workspaces, use the workspace ID or absolute
 - `index_build`: builds and atomically publishes a workspace index.
 - `index_rebuild`: rebuilds and atomically replaces a workspace index.
 - `doctor`: returns native, SQLite, directory, settings, token, and workspace checks.
+- `usage_stats`: returns per-tool call, error, and cancellation counts and the
+  average, 95th percentile, and maximum response times. `days` limits the report
+  to the most recent days.
 - `config_claude`: generates Claude Code MCP configuration.
 - `config_codex`: generates Codex MCP configuration.
 
-The four lookup tools and the three diagnostics/configuration tools are
+The four lookup tools and the four diagnostics/statistics/configuration tools are
 read-only. Workspace and index management tools modify local SQLite state and
 require the same bearer token as every MCP request. `workspace_add` can expand
 the server's filesystem access boundary. `serve` and `mcp` remain CLI-only

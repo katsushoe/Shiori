@@ -1,5 +1,5 @@
 use crate::index::{self, IndexedFile, ScanEvent};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
@@ -16,6 +16,16 @@ const BATCH_TIME_LIMIT: Duration = Duration::from_secs(2);
 pub struct WorkspaceDatabase {
     connection: Mutex<Connection>,
     info: WorkspaceInfo,
+    build_lock_path: PathBuf,
+}
+
+/// Message returned when another process is already building the same workspace index.
+pub const BUILD_ALREADY_RUNNING: &str = "an index build is already running for this workspace";
+
+/// Path of the file that a running index build keeps locked, shared with the host so it
+/// can tell whether a build is running before resuming one.
+pub fn build_lock_path(data_root: &Path, workspace_id: &str) -> PathBuf {
+    data_root.join("locks").join(format!("index-{workspace_id}.lock"))
 }
 
 pub struct WorkspaceInfo {
@@ -82,6 +92,7 @@ impl WorkspaceDatabase {
             .to_owned();
         register_workspace(&connection, &workspace_id, &normalized_path, &name)?;
         Ok(Self {
+            build_lock_path: build_lock_path(data_root, &workspace_id),
             connection: Mutex::new(connection),
             info: WorkspaceInfo {
                 id: workspace_id,
@@ -115,6 +126,8 @@ impl WorkspaceDatabase {
         total_directories: u64,
         mut progress: impl FnMut(u64, u64, &str),
     ) -> Result<IndexStatus, String> {
+        // Held until this function returns; the OS releases it if the process ends.
+        let _build_lock = acquire_build_lock(&self.build_lock_path)?;
         let mut connection = self.lock()?;
         let (generation, completed_directory_paths) =
             prepare_index(&mut connection, &self.info.id, total_directories)?;
@@ -133,7 +146,7 @@ impl WorkspaceDatabase {
                     ScanEvent::File(file) => {
                         progress(
                             completed_directories,
-                            total_directories,
+                            total_directories.max(completed_directories),
                             &file.absolute_path,
                         );
                         last_file_path = Some(file.absolute_path.clone());
@@ -166,11 +179,8 @@ impl WorkspaceDatabase {
         );
         scan_result?;
         flush_batch(&mut connection, &self.info.id, &generation, &mut batch)?;
-        if completed_directories != total_directories {
-            return Err(format!(
-                "directory count changed during indexing: expected {total_directories}, completed {completed_directories}"
-            ));
-        }
+        // The pre-count is only a progress estimate: folders created or deleted during a long
+        // scan of a live drive change the actual number, and the scanned snapshot is still valid.
         publish_generation(&mut connection, &self.info.id, &generation)?;
         let status = read_index_status(&connection, &self.info.id)?;
         let final_path = last_file_path.unwrap_or_else(|| root.to_string_lossy().into_owned());
@@ -466,6 +476,29 @@ pub fn sqlite_diagnostics() -> Result<SqliteDiagnostics, String> {
     })
 }
 
+/// Takes an exclusive lock so two processes, such as the server resuming an interrupted
+/// build and a manual or scheduled rebuild, never write the same staging generation.
+fn acquire_build_lock(path: &Path) -> Result<std::fs::File, String> {
+    if let Some(directory) = path.parent() {
+        std::fs::create_dir_all(directory)
+            .map_err(|source| format!("cannot create index lock directory: {source}"))?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|source| format!("cannot open index lock: {source}"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(std::fs::TryLockError::WouldBlock) => Err(BUILD_ALREADY_RUNNING.to_owned()),
+        Err(std::fs::TryLockError::Error(source)) => {
+            Err(format!("cannot lock index build: {source}"))
+        }
+    }
+}
+
 fn configure(connection: &Connection) -> Result<(), String> {
     connection
         .pragma_update(None, "journal_mode", "WAL")
@@ -477,8 +510,60 @@ fn configure(connection: &Connection) -> Result<(), String> {
         .map_err(|source| format!("cannot configure workspace database: {source}"))
 }
 
+const INDEX_STATE_COLUMNS: [&str; 4] = [
+    "staging_generation",
+    "staging_total_directories",
+    "staging_completed_directories",
+    "indexed_directories",
+];
+
+/// Reports whether the schema is already current, using only reads so that opening a
+/// workspace never waits for the write lock held by a running index build.
+fn schema_is_current(connection: &Connection) -> Result<bool, String> {
+    let version: i64 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(|source| format!("cannot read schema version: {source}"))?;
+    if version > SCHEMA_VERSION {
+        return Err(format!(
+            "workspace database schema {version} is newer than supported {SCHEMA_VERSION}"
+        ));
+    }
+    if version != SCHEMA_VERSION {
+        return Ok(false);
+    }
+    let tables: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN
+                ('workspaces', 'index_state_v2', 'index_directory_progress', 'files_v2')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|source| format!("cannot inspect schema: {source}"))?;
+    let columns: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM pragma_table_info('index_state_v2') WHERE name IN (?1, ?2, ?3, ?4)",
+            params![
+                INDEX_STATE_COLUMNS[0],
+                INDEX_STATE_COLUMNS[1],
+                INDEX_STATE_COLUMNS[2],
+                INDEX_STATE_COLUMNS[3]
+            ],
+            |row| row.get(0),
+        )
+        .map_err(|source| format!("cannot inspect index state schema: {source}"))?;
+    Ok(tables == 4 && columns == INDEX_STATE_COLUMNS.len() as i64)
+}
+
 fn migrate(connection: &mut Connection) -> Result<(), String> {
-    let current_version: i64 = connection
+    if schema_is_current(connection)? {
+        return Ok(());
+    }
+    // Acquire the write lock before reading the schema. A deferred transaction
+    // cannot upgrade its read snapshot when another connection is writing.
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|source| format!("cannot start schema migration: {source}"))?;
+    let current_version: i64 = transaction
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(|source| format!("cannot read schema version: {source}"))?;
     if current_version > SCHEMA_VERSION {
@@ -486,9 +571,6 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
             "workspace database schema {current_version} is newer than supported {SCHEMA_VERSION}"
         ));
     }
-    let transaction = connection
-        .transaction()
-        .map_err(|source| format!("cannot start schema migration: {source}"))?;
     transaction
         .execute_batch(
             "CREATE TABLE IF NOT EXISTS workspaces (
@@ -572,6 +654,20 @@ fn register_workspace(
     path: &str,
     name: &str,
 ) -> Result<(), String> {
+    // An unchanged registration is only read, so status and search requests do not
+    // wait for the write lock held by a running index build.
+    let registered = connection
+        .query_row(
+            "SELECT count(*) FROM workspaces AS workspace
+             JOIN index_state_v2 AS state ON state.workspace_id = workspace.id
+             WHERE workspace.id = ?1 AND workspace.path = ?2 AND workspace.name = ?3",
+            params![id, path, name],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|source| format!("cannot read workspace registration: {source}"))?;
+    if registered == 1 {
+        return Ok(());
+    }
     connection
         .execute(
             "INSERT INTO workspaces (id, path, name, created_at, updated_at)
@@ -630,10 +726,115 @@ fn workspace_id(normalized_path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SearchQuery, WorkspaceDatabase};
+    use super::{SearchQuery, WorkspaceDatabase, migrate};
+    use rusqlite::{Connection, TransactionBehavior};
     use std::fs;
     use std::path::Path;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn migration_waits_for_a_concurrent_writer_on_existing_schema() {
+        let root = temporary_root();
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("shiori.db");
+        let mut connection = Connection::open(&path).unwrap();
+        super::configure(&connection).unwrap();
+        migrate(&mut connection).unwrap();
+        let mut writer = Connection::open(&path).unwrap();
+        let write = writer
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .unwrap();
+        write
+            .execute_batch("CREATE TABLE tool_usage_events (id INTEGER PRIMARY KEY);")
+            .unwrap();
+
+        let result = std::thread::scope(|scope| {
+            let (ready, started) = std::sync::mpsc::channel();
+            let worker = scope.spawn(move || {
+                ready.send(()).unwrap();
+                migrate(&mut connection)
+            });
+            started.recv().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            write.commit().unwrap();
+            worker.join().unwrap()
+        });
+        drop(writer);
+        fs::remove_dir_all(root).unwrap();
+        result.expect("migration should succeed after the other writer commits");
+    }
+
+    #[test]
+    fn build_index_fails_while_another_build_holds_the_lock() {
+        let test_root = temporary_root();
+        let workspace = test_root.join("workspace");
+        let data = test_root.join("data");
+        fs::create_dir_all(&workspace).expect("workspace should be created");
+        let database = WorkspaceDatabase::open_at(&workspace, &data).expect("database should open");
+        let held = super::acquire_build_lock(&database.build_lock_path).expect("lock should be taken");
+
+        let error = database
+            .build_index(&workspace, &[], 1, |_, _, _| {})
+            .err()
+            .expect("a second build should be refused");
+
+        assert_eq!(error, super::BUILD_ALREADY_RUNNING);
+        drop(held);
+        database
+            .build_index(&workspace, &[], 1, |_, _, _| {})
+            .expect("the build should run after the lock is released");
+        drop(database);
+        fs::remove_dir_all(test_root).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn opening_current_schema_does_not_wait_for_a_writer() {
+        let test_root = temporary_root();
+        let workspace = test_root.join("workspace");
+        let data = test_root.join("data");
+        fs::create_dir_all(&workspace).expect("workspace should be created");
+        drop(WorkspaceDatabase::open_at(&workspace, &data).expect("database should open"));
+        let mut writer = Connection::open(data.join("shiori.db")).unwrap();
+        let write = writer
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .unwrap();
+
+        let started = Instant::now();
+        let database = WorkspaceDatabase::open_at(&workspace, &data)
+            .expect("an up-to-date database should open while another connection writes");
+
+        assert!(started.elapsed() < Duration::from_secs(2));
+        drop(write);
+        drop(writer);
+        drop(database);
+        fs::remove_dir_all(test_root).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn build_index_publishes_when_directory_count_changed_after_counting() {
+        let test_root = temporary_root();
+        let workspace = test_root.join("workspace");
+        let data = test_root.join("data");
+        fs::create_dir_all(workspace.join("a").join("b")).expect("workspace should be created");
+        fs::write(workspace.join("a").join("b").join("new.txt"), "")
+            .expect("file should be written");
+        let database = WorkspaceDatabase::open_at(&workspace, &data).expect("database should open");
+        let mut largest_progress = (0, 0);
+
+        // A pre-count of 1 stands for a drive that gained folders while it was scanned.
+        let status = database
+            .build_index(&workspace, &[], 1, |completed, total, _| {
+                assert!(completed <= total, "progress must not exceed 100%");
+                largest_progress = largest_progress.max((completed, total));
+            })
+            .expect("index should publish despite the changed directory count");
+
+        assert_eq!(status.status, "ready");
+        assert_eq!(status.indexed_files, 1);
+        assert_eq!(status.indexed_directories, Some(3));
+        drop(database);
+        fs::remove_dir_all(test_root).expect("test directory should be removed");
+    }
 
     #[test]
     fn build_index_streams_metadata_and_publishes_results() {
