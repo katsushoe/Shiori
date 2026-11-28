@@ -2,6 +2,10 @@
 
 ## Managed host and native engine
 
+On Windows, `Shiori.Tray.exe` provides notification-area controls for the
+independent CLI HTTP host. See [ADR 0007](adr/0007-windows-tray-application.md)
+for the user-scoped control pipe, process lifetime and packaging decisions.
+
 Shiori uses a C# host and a Rust Native DLL.
 
 The C# host owns:

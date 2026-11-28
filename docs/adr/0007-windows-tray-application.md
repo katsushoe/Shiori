@@ -1,0 +1,69 @@
+# ADR 0007: Windows tray application and local server control
+
+## Status
+
+Accepted, 2026-11-26.
+
+## Context
+
+Shiori already runs as a user process. Users need a visible notification-area
+application to inspect and control the MCP server without a terminal. CLI and
+stdio bridge processes must remain independent of the tray's lifetime.
+
+## Decision
+
+- Add the Windows Forms `Shiori.Tray.exe` GUI application alongside `shiori.exe`.
+  The tray uses the installation's existing language setting and permits one
+  instance per installation, user session and port.
+- On launch, attach to a healthy server, or start the adjacent `shiori.exe serve`
+  without a console when the port is closed. An unhealthy or occupied endpoint
+  does not trigger another launch. Checks run every five seconds with bounded
+  HTTP and IPC waits. A custom `--port` is supported; the default is 39473.
+- The MCP server submenu displays green (running), gray (stopped), yellow
+  (checking or changing state), or red (error), with text labels. Explicit
+  start/stop actions ask for confirmation. Exit closes only the tray.
+- Add a private named pipe to the Windows HTTP host. Its name includes a hash
+  of installation root, user identity and HTTP port. Both ends use
+  `PipeOptions.CurrentUserOnly`; Windows checks account and elevation level.
+  One-byte requests are limited to status (1) and graceful stop (2); replies
+  contain the server PID. Stop calls `IHostApplicationLifetime.StopApplication`.
+  It does not terminate processes by name, kill the server, or stop bridges.
+- A legacy server without this pipe can be monitored but cannot be stopped
+  through the tray. The user must update/restart that server separately.
+- MSI and ZIP contain both applications. MSI's existing AUTOSTART choice now
+  registers the tray in HKCU Run. A per-user Start menu shortcut allows manual
+  startup. Configuration and data preservation follow ADR 0006.
+
+## Alternatives
+
+- Integrate GUI hosting into the CLI: rejected because GUI and console subsystem
+  behavior would interfere with command-line and stdio use.
+- Stop every process named shiori: rejected because this also kills MCP bridges
+  and unrelated installations.
+- Add HTTP shutdown: rejected because control need not be exposed to browser
+  requests or share MCP token permissions.
+
+## Security and operations
+
+No administrator privileges or Windows service are required. Control is scoped
+to the installation and current user; HTTP MCP authentication is unchanged.
+IPC requests time out after two seconds, health checks after five seconds;
+startup waits at most 120 seconds and shutdown at most 15 seconds. Cold startup
+on the development Windows host exceeded the initial 15-second deadline, so
+startup uses the longer bounded wait. No automatic restart occurs after an
+explicit stop or crash.
+Tray failures are logged to `logs/shiori-tray.log` and shown with an application
+error dialog. The existing server writes its own logs. A logon is needed to
+exercise MSI autostart; building an MSI does not alter the installed application.
+
+## Implementation and verification
+
+`Shiori.Tray` supplies the menu, health probe and controller. `ServerControl`
+defines the client protocol, and `ServerControlService` handles server requests.
+Tests cover control isolation, status/stop behavior, invalid requests, health
+validation, language resources, port arguments and lamp colors. Windows package
+builds verify self-contained publishing and MSI validation. README and CONFIG
+describe startup, controls, legacy behavior and the independent tray lifetime.
+
+References: [NotifyIcon](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/notifyicon-component-overview-windows-forms),
+[CurrentUserOnly](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipes.pipeoptions?view=net-10.0).

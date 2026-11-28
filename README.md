@@ -18,6 +18,28 @@ Product version: `2.4.2`.
 
 ## Installation
 
+### Windows tray application (development build)
+
+Development Windows packages include `bin\Shiori.Tray.exe`. After installation, open
+**Shiori** from the Windows Start menu. For ZIP installations, open that executable
+from the extracted `bin` folder. It starts the MCP server without a console, or
+attaches to the server already running on port 39473. MSI's **Start Shiori
+automatically when I log on** option starts the tray at logon.
+
+Right-click the Shiori notification-area icon (inside the taskbar's hidden-icons
+menu if necessary). **MCP server** contains status, **Check status**, **Start** and
+**Stop**. Green means running, gray stopped, yellow checking, and red an error.
+Start and Stop ask for confirmation. **Indexes** lists every registered workspace
+root when opened, with its state, for example `E: (rebuilding index 45%)` or
+`F:` when the index is ready; an interrupted build shows `interrupted`. Select
+a root to open it in Explorer. Configuration and logs folders can also be
+opened from this menu. **Exit tray (keep server running)** closes only the tray;
+use **MCP server > Stop** first if you also want to stop the server.
+
+Older servers without local control support show health but have Stop disabled;
+update and restart the server to enable it. See [CONFIG](CONFIG.md) for custom
+ports and [ADR 0007](docs/adr/0007-windows-tray-application.md) for the design.
+
 ### Windows installer
 
 Download `shiori-v2.4.2-win-x64-setup.msi` from the

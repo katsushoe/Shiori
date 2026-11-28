@@ -30,7 +30,7 @@ public sealed class ShioriToolsTests
         Assert.Equal(
             [
                 "config_claude", "config_codex", "doctor", "get_version", "index_build",
-                "index_rebuild", "index_status", "search_files", "workspace_add",
+                "index_rebuild", "index_status", "search_files", "usage_stats", "workspace_add",
                 "workspace_list", "workspace_remove",
             ],
             names.Order(StringComparer.Ordinal));

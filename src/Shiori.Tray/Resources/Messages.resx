@@ -1,0 +1,80 @@
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="Checking">
+    <value>Checking</value>
+  </data>
+  <data name="Config">
+    <value>Open configuration folder</value>
+  </data>
+  <data name="ConfirmStart">
+    <value>Start the Shiori MCP server?</value>
+  </data>
+  <data name="ConfirmStop">
+    <value>Stop the Shiori MCP server? Connected AI clients will be disconnected.</value>
+  </data>
+  <data name="Error">
+    <value>An error occurred. Check shiori-tray.log in the installation logs folder.</value>
+  </data>
+  <data name="Exit">
+    <value>Exit tray (keep server running)</value>
+  </data>
+  <data name="Logs">
+    <value>Open logs folder</value>
+  </data>
+  <data name="Refresh">
+    <value>Check status</value>
+  </data>
+  <data name="Running">
+    <value>Running</value>
+  </data>
+  <data name="Server">
+    <value>MCP server</value>
+  </data>
+  <data name="Start">
+    <value>Start</value>
+  </data>
+  <data name="Stop">
+    <value>Stop</value>
+  </data>
+  <data name="Stopped">
+    <value>Stopped</value>
+  </data>
+  <data name="Unmanaged">
+    <value>This server does not support local control. Update it before stopping from the tray.</value>
+  </data>
+  <data name="ErrorState">
+    <value>Error</value>
+  </data>
+  <data name="StartupTimeout">
+    <value>Server startup was not confirmed within 120 seconds. Check the server log in the logs folder, then select Check status.</value>
+  </data>
+  <data name="Indexes">
+    <value>Indexes</value>
+  </data>
+  <data name="IndexNone">
+    <value>No registered indexes</value>
+  </data>
+  <data name="IndexUnavailable">
+    <value>Index list unavailable</value>
+  </data>
+  <data name="IndexNotIndexed">
+    <value>not indexed</value>
+  </data>
+  <data name="IndexBuilding">
+    <value>indexing{0}</value>
+  </data>
+  <data name="IndexRebuilding">
+    <value>rebuilding index{0}</value>
+  </data>
+  <data name="IndexInterrupted">
+    <value>interrupted{0}</value>
+  </data>
+  <data name="IndexItem">
+    <value>{0} ({1})</value>
+  </data>
+</root>

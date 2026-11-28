@@ -47,18 +47,35 @@ function Write-GeneratedFileSource {
     [void]$builder.AppendLine('<?xml version="1.0" encoding="utf-8"?>')
     [void]$builder.AppendLine('<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">')
     [void]$builder.AppendLine('  <Fragment>')
+    $directories = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $directories[''] = 'BINFOLDER'
+    $directories['ja-JP'] = 'JAJPFOLDER'
+    foreach ($folder in Get-ChildItem -LiteralPath $BinaryDirectory -Directory -Recurse | Sort-Object FullName) {
+        # Substring instead of [IO.Path]::GetRelativePath keeps Windows PowerShell 5.1 support.
+        $relativeFolder = $folder.FullName.Substring($BinaryDirectory.TrimEnd("\").Length + 1)
+        if ($directories.ContainsKey($relativeFolder)) {
+            continue
+        }
+        $identity = Get-StableFileIdentity -RelativePath "directory/$relativeFolder"
+        $parentFolder = Split-Path $relativeFolder -Parent
+        $parentId = $directories[$parentFolder]
+        $directoryId = "BinDir_$($identity.Id)"
+        $directories[$relativeFolder] = $directoryId
+        $folderName = [Security.SecurityElement]::Escape($folder.Name)
+        [void]$builder.AppendLine("    <DirectoryRef Id=`"$parentId`"><Directory Id=`"$directoryId`" Name=`"$folderName`" /></DirectoryRef>")
+    }
     [void]$builder.AppendLine('    <ComponentGroup Id="BinFiles">')
     foreach ($file in Get-ChildItem -LiteralPath $BinaryDirectory -File -Recurse | Sort-Object FullName) {
         $relativePath = $file.FullName.Substring($BinaryDirectory.TrimEnd("\").Length + 1)
         $identity = Get-StableFileIdentity -RelativePath $relativePath
-        $directory = if ([string]::Equals(
-            (Split-Path $relativePath -Parent),
-            'ja-JP',
-            [StringComparison]::OrdinalIgnoreCase)) { 'JAJPFOLDER' } else { 'BINFOLDER' }
+        $directory = $directories[(Split-Path $relativePath -Parent)]
         $source = [Security.SecurityElement]::Escape($file.FullName)
         $name = [Security.SecurityElement]::Escape($file.Name)
         [void]$builder.AppendLine("      <Component Id=`"Bin_$($identity.Id)`" Directory=`"$directory`" Guid=`"$($identity.Guid)`">")
         [void]$builder.AppendLine("        <File Id=`"File_$($identity.Id)`" Source=`"$source`" Name=`"$name`" />")
+        if ($directory -ne 'BINFOLDER' -and $directory -ne 'JAJPFOLDER') {
+            [void]$builder.AppendLine("        <RemoveFolder Id=`"Remove_$($identity.Id)`" On=`"uninstall`" />")
+        }
         [void]$builder.AppendLine("        <RegistryValue Root=`"HKCU`" Key=`"Software\Akatsukisoft\Shiori\Components\BinFiles`" Name=`"$($identity.Id)`" Type=`"integer`" Value=`"1`" KeyPath=`"yes`" />")
         [void]$builder.AppendLine('      </Component>')
     }

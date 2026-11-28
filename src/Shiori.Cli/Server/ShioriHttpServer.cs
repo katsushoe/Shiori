@@ -3,6 +3,7 @@ using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Server;
 using Shiori.Cli;
 using Shiori.Core.Logging;
+using Shiori.Core.Control;
 
 namespace Shiori.Cli.Server;
 
@@ -35,10 +36,22 @@ internal static class ShioriHttpServer
         builder.Services.AddSingleton<WorkspaceCoordinator>();
         builder.Services.AddSingleton<IIndexTerminalLauncher, WindowsTerminalIndexLauncher>();
         builder.Services.AddHostedService<InterruptedIndexResumeService>();
+        builder.Services.AddSingleton(_ => new ToolUsageStore());
+        builder.Services.AddSingleton<ToolUsageRecorder>();
+        builder.Services.AddHostedService(serviceProvider =>
+            serviceProvider.GetRequiredService<ToolUsageRecorder>());
+        if (OperatingSystem.IsWindows())
+        {
+            var pipeName = ServerControl.GetPipeName(InstallationLayout.GetInstallRoot(), port);
+            builder.Services.AddHostedService(serviceProvider => new ServerControlService(pipeName,
+                serviceProvider.GetRequiredService<IHostApplicationLifetime>(),
+                serviceProvider.GetRequiredService<ILogger<ServerControlService>>()));
+        }
         builder.Services.Configure<McpServerOptions>(options =>
             options.ServerInstructions = ShioriPrompts.ServerInstructions);
         builder.Services.AddMcpServer()
             .WithHttpTransport(transport => transport.Stateless = true)
+            .WithRequestFilters(filters => filters.AddCallToolFilter(ToolUsageRecorder.Filter))
             .WithTools<ShioriTools>()
             .WithPrompts<ShioriPrompts>();
 

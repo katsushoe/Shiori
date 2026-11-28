@@ -150,6 +150,28 @@ internal sealed class ShioriTools
     public static Task<DoctorRunner.DoctorReport> Doctor(CancellationToken cancellationToken = default) =>
         DoctorRunner.GetReportAsync(cancellationToken);
 
+    [McpServerTool(Name = "usage_stats", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Returns per-tool MCP usage statistics saved in the Shiori database: call, error, and cancellation counts, and average, 95th percentile, and maximum response times in milliseconds.")]
+    public static Task<ToolUsageReport> GetUsageStats(
+        ToolUsageStore store,
+        [Description("Optional number of most recent days from 1 to 3650. Omit for all recorded calls.")] int? days = null,
+        CancellationToken cancellationToken = default) =>
+        store.GetReportAsync(GetUsageSince(days, DateTimeOffset.UtcNow), cancellationToken);
+
+    /// <summary>Converts a day count to the start of the reported period.</summary>
+    internal static DateTimeOffset? GetUsageSince(int? days, DateTimeOffset now)
+    {
+        if (days is null)
+        {
+            return null;
+        }
+        if (days is < 1 or > 3650)
+        {
+            throw new McpException("days must be from 1 to 3650.");
+        }
+        return now.AddDays(-days.Value);
+    }
+
     [McpServerTool(Name = "config_claude", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Generates Claude Code MCP configuration that starts the Shiori stdio bridge without embedding the bearer token.")]
     public static string GenerateClaudeConfig(

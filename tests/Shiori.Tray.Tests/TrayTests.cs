@@ -1,0 +1,125 @@
+﻿using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Shiori.Tray;
+using Xunit;
+
+namespace Shiori.Tray.Tests;
+
+public sealed class TrayTests
+{
+    [Theory]
+    [InlineData("0")]
+    [InlineData("65536")]
+    [InlineData("abc")]
+    public void ParsePort_InvalidPort_RejectsArguments(string value) =>
+        Assert.Throws<ArgumentException>(() => TrayArguments.ParsePort(["--port", value]));
+
+    [Fact]
+    public void ParsePort_EmptyArguments_UsesMcpDefault() => Assert.Equal(39473, TrayArguments.ParsePort([]));
+
+    [Fact]
+    public void ParsePort_CustomPort_AcceptsValue() => Assert.Equal(42000, TrayArguments.ParsePort(["--port", "42000"]));
+
+    [Theory]
+    [InlineData("en-US", "MCP server")]
+    [InlineData("ja-JP", "MCPサーバー")]
+    public void Resources_ConfiguredLanguage_ProvidesAllMenuStrings(string language, string expected)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            Assert.Equal(expected, TrayText.Get("Server"));
+            foreach (var key in new[] { "Refresh", "Start", "Stop", "Config", "Logs", "Exit", "Running",
+                "Stopped", "Checking", "ErrorState", "Error", "StartupTimeout", "ConfirmStart", "ConfirmStop", "Unmanaged",
+                "Indexes", "IndexNone", "IndexUnavailable", "IndexNotIndexed", "IndexBuilding", "IndexRebuilding",
+                "IndexInterrupted", "IndexItem" })
+            {
+                Assert.False(string.IsNullOrWhiteSpace(TrayText.Get(key)));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData("ja-JP", 3, 45, "E:（インデックス再構築中 45%）")]
+    [InlineData("ja-JP", 0, null, "F:")]
+    [InlineData("ja-JP", 2, 0, "E:（インデックス作成中 0%）")]
+    [InlineData("ja-JP", 4, 30, "E:（インデックス作成中断 30%）")]
+    [InlineData("ja-JP", 1, null, "E:（未作成）")]
+    [InlineData("en-US", 3, 45, "E: (rebuilding index 45%)")]
+    public void FormatIndexLabel_ShowsRootAndState(string language, int state, int? percent, string expected)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            var root = expected.StartsWith('F') ? "f:/" : "e:/";
+            var label = TrayContext.FormatIndexLabel(
+                new Shiori.Cli.WorkspaceIndexSummary(root, (Shiori.Cli.WorkspaceIndexState)state, percent));
+            Assert.Equal(expected, label);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 34, 139, 34)]
+    [InlineData(2, 128, 128, 128)]
+    [InlineData(0, 218, 165, 32)]
+    [InlineData(3, 178, 34, 34)]
+    public void Lamp_ServerState_ShowsDistinctColor(int state, int red, int green, int blue)
+    {
+        using var lamp = TrayContext.CreateLamp((ServerState)state);
+        var color = lamp.GetPixel(10, 6);
+        Assert.Equal((red, green, blue), ((int)color.R, (int)color.G, (int)color.B));
+    }
+
+    [Fact]
+    public async Task Probe_ClosedPort_ReportsStopped()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        using var controller = new ServerController(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "bin"), port);
+        var result = await controller.ProbeAsync(CancellationToken.None);
+        Assert.Equal(ServerState.Stopped, result.State);
+        Assert.False(result.CanStop);
+    }
+
+    [Theory]
+    [InlineData("{\"status\":\"ok\"}", true)]
+    [InlineData("{\"status\":\"broken\"}", false)]
+    [InlineData("not json", false)]
+    [InlineData("[]", false)]
+    public async Task Probe_HttpResponse_ValidatesHealthWithoutEnablingLegacyStop(string body, bool healthy)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var responder = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync(timeout.Token);
+            await using var stream = client.GetStream();
+            var buffer = new byte[4096];
+            _ = await stream.ReadAsync(buffer, timeout.Token);
+            var bytes = Encoding.UTF8.GetBytes(body);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n"), timeout.Token);
+            await stream.WriteAsync(bytes, timeout.Token);
+        }, timeout.Token);
+        using var controller = new ServerController(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "bin"), port);
+        var result = await controller.ProbeAsync(timeout.Token);
+        await responder;
+        Assert.Equal(healthy ? ServerState.Running : ServerState.Error, result.State);
+        Assert.False(result.CanStop);
+    }
+}

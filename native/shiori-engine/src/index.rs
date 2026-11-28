@@ -46,9 +46,12 @@ impl IndexedFile {
 }
 
 pub fn count_directories(root: &Path, exclude_patterns: &[String]) -> Result<u64, String> {
+    ensure_root_readable(root)?;
     let mut count = 0_u64;
     for entry in walker(root, exclude_patterns, HashSet::new())?.build() {
-        let entry = entry.map_err(|source| format!("cannot scan workspace: {source}"))?;
+        let Some(entry) = accessible_entry(entry)? else {
+            continue;
+        };
         if entry.file_type().is_some_and(|value| value.is_dir()) {
             count = count.saturating_add(1);
         }
@@ -62,9 +65,12 @@ pub fn scan(
     completed_directories: &HashSet<String>,
     mut on_event: impl FnMut(ScanEvent) -> Result<(), String>,
 ) -> Result<(), String> {
+    ensure_root_readable(root)?;
     let mut directories = Vec::<(usize, String)>::new();
     for entry in walker(root, exclude_patterns, completed_directories.clone())?.build() {
-        let entry = entry.map_err(|source| format!("cannot scan workspace: {source}"))?;
+        let Some(entry) = accessible_entry(entry)? else {
+            continue;
+        };
         let depth = entry.depth();
         complete_directories(&mut directories, depth, &mut on_event)?;
         let file_type = match entry.file_type() {
@@ -78,9 +84,11 @@ pub fn scan(
         if !file_type.is_file() {
             continue;
         }
-        let metadata = entry
-            .metadata()
-            .map_err(|source| format!("cannot read file metadata: {source}"))?;
+        let metadata = match entry.metadata() {
+            Ok(metadata) => metadata,
+            Err(source) if is_skippable(&source) => continue,
+            Err(source) => return Err(format!("cannot read file metadata: {source}")),
+        };
         let relative_path = relative_path(root, entry.path())?;
         let file_name = entry.file_name().to_string_lossy().into_owned();
         on_event(ScanEvent::File(IndexedFile {
@@ -100,6 +108,34 @@ pub fn scan(
         on_event(ScanEvent::DirectoryComplete(path))?;
     }
     Ok(())
+}
+
+/// Fails when the workspace root itself cannot be listed, so an unreadable root never
+/// publishes an empty index.
+fn ensure_root_readable(root: &Path) -> Result<(), String> {
+    std::fs::read_dir(root)
+        .map(|_| ())
+        .map_err(|source| format!("cannot scan workspace: {}: {source}", root.display()))
+}
+
+/// Skips entries below the root that the current user may not read, such as
+/// `Config.Msi` or service-owned folders on a whole-drive workspace, and entries
+/// deleted while a long scan of a live drive was running, such as temporary folders.
+fn accessible_entry(entry: Result<DirEntry, ignore::Error>) -> Result<Option<DirEntry>, String> {
+    match entry {
+        Ok(entry) => Ok(Some(entry)),
+        Err(source) if is_skippable(&source) => Ok(None),
+        Err(source) => Err(format!("cannot scan workspace: {source}")),
+    }
+}
+
+fn is_skippable(error: &ignore::Error) -> bool {
+    error.io_error().is_some_and(|source| {
+        matches!(
+            source.kind(),
+            std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::NotFound
+        )
+    })
 }
 
 fn complete_directories(
@@ -189,7 +225,7 @@ fn normalize_path(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ScanEvent, count_directories, scan};
+    use super::{ScanEvent, accessible_entry, count_directories, scan};
     use std::collections::HashSet;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -243,6 +279,34 @@ mod tests {
 
         assert_eq!(files, ["keep.rs"]);
         fs::remove_dir_all(root).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn denied_and_deleted_entries_are_skipped_and_other_errors_fail() {
+        let denied = ignore::Error::WithDepth {
+            depth: 1,
+            err: Box::new(ignore::Error::WithPath {
+                path: "Config.Msi".into(),
+                err: Box::new(ignore::Error::Io(std::io::Error::from(
+                    std::io::ErrorKind::PermissionDenied,
+                ))),
+            }),
+        };
+        let deleted = ignore::Error::Io(std::io::Error::from(std::io::ErrorKind::NotFound));
+        let failed = ignore::Error::Io(std::io::Error::other("disk failure"));
+
+        assert!(matches!(accessible_entry(Err(denied)), Ok(None)));
+        assert!(matches!(accessible_entry(Err(deleted)), Ok(None)));
+        assert!(accessible_entry(Err(failed)).is_err());
+    }
+
+    #[test]
+    fn missing_root_fails_instead_of_publishing_an_empty_index() {
+        let root = temporary_root("missing");
+
+        let error = count_directories(&root, &[]).expect_err("missing root should fail");
+
+        assert!(error.starts_with("cannot scan workspace:"));
     }
 
     fn temporary_root(label: &str) -> std::path::PathBuf {
