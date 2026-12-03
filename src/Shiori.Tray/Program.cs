@@ -24,17 +24,24 @@ internal static class Program
                 InstallationLayout.GetInstallRoot(), port) + "-tray", out var firstInstance);
             if (!firstInstance)
             {
+                TrayLog.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"Another tray is already running for port {port}; process {Environment.ProcessId} exits."));
                 return 0;
             }
+            TrayLog.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"Tray started: version {typeof(Program).Assembly.GetName().Version}, process {Environment.ProcessId}, port {port}, system uptime {Environment.TickCount64 / 1000} s."));
+            var exitReason = "an unexpected error ended the tray";
             try
             {
                 ApplicationConfiguration.Initialize();
                 using var context = new TrayContext(port);
                 Application.Run(context);
+                exitReason = context.ExitReason;
             }
             finally
             {
                 mutex.ReleaseMutex();
+                TrayLog.Info($"Tray exited: {exitReason}.");
             }
             return 0;
         }
