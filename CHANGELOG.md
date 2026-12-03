@@ -4,6 +4,17 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-03
+
+### Added
+
+- The tray log `logs\shiori-tray.log` records tray startup, the exit reason
+  (tray menu Exit or Windows session ending), server start and stop requests
+  from the tray, the server state at tray startup and server state changes.
+  Lines use the server log layout.
+
+## [2.5.3] - 2026-11-28
+
 ### Added
 
 - Windows notification-area application with localized MCP server status,
