@@ -122,4 +122,30 @@ public sealed class TrayTests
         Assert.Equal(healthy ? ServerState.Running : ServerState.Error, result.State);
         Assert.False(result.CanStop);
     }
+
+    [Fact]
+    public void Format_LogLine_UsesServerLogLayout()
+    {
+        var time = new DateTimeOffset(2026, 12, 3, 8, 19, 19, 123, TimeSpan.FromHours(9));
+
+        var line = TrayLog.Format(time, "I", "Tray started.", @"C:\src\Shiori.Tray\Program.cs", 42);
+
+        Assert.Equal("2026-12-03T08:19:19.123+09:00 [I] [Tray] Tray started. Program.cs（42）", line);
+    }
+
+    [Fact]
+    public void DescribeTransition_FirstState_ReportsState() =>
+        Assert.Equal("Server state: Running.", TrayLog.DescribeTransition(null, ServerState.Running));
+
+    [Fact]
+    public void DescribeTransition_StateChanged_ReportsBothStates() =>
+        Assert.Equal("Server state changed: Running -> Stopped.",
+            TrayLog.DescribeTransition(ServerState.Running, ServerState.Stopped));
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 0)]
+    [InlineData(null, 0)]
+    public void DescribeTransition_UnchangedOrChecking_ReturnsNull(int? previous, int current) =>
+        Assert.Null(TrayLog.DescribeTransition((ServerState?)previous, (ServerState)current));
 }

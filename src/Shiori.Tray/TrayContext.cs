@@ -23,6 +23,10 @@ internal sealed class TrayContext : ApplicationContext
     private bool _busy;
     private bool _initialized;
     private bool _disposed;
+    private ServerState? _loggedState;
+
+    /// <summary>Why the tray is closing, written to the tray log on exit.</summary>
+    internal string ExitReason { get; private set; } = "the message loop ended without a recorded request";
 
     internal TrayContext(int port)
     {
@@ -37,7 +41,13 @@ internal sealed class TrayContext : ApplicationContext
         AddFolder("Config", "config");
         AddFolder("Logs", "logs");
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(TrayText.Get("Exit"), null, (_, _) => ExitThread());
+        _menu.Items.Add(TrayText.Get("Exit"), null, (_, _) =>
+        {
+            ExitReason = "Exit was selected from the tray menu; the server is left running";
+            TrayLog.Info("Exit selected from the tray menu.");
+            ExitThread();
+        });
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
         _applicationIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? (Icon)SystemIcons.Application.Clone();
         _icon = new NotifyIcon { Icon = _applicationIcon, Text = "Shiori", ContextMenuStrip = _menu, Visible = true };
         _icon.DoubleClick += async (_, _) => await PerformAsync(RefreshAsync);
@@ -63,10 +73,21 @@ internal sealed class TrayContext : ApplicationContext
             var status = await _controller.ProbeAsync(_shutdown.Token);
             if (status.State == ServerState.Stopped)
             {
+                TrayLog.Info("Server is not running at tray startup; starting it.");
                 await _controller.StartAsync(_shutdown.Token);
+            }
+            else
+            {
+                TrayLog.Info($"Server state at tray startup: {status.State}; not starting another process.");
             }
             await RefreshAsync();
         });
+    }
+
+    private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs eventArgs)
+    {
+        ExitReason = $"the Windows session is ending ({eventArgs.Reason})";
+        TrayLog.Info($"Windows session ending: {eventArgs.Reason}.");
     }
 
     private async Task ChangeServerAsync(bool stop)
@@ -76,6 +97,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             return;
         }
+        TrayLog.Info(stop ? "Server stop requested from the tray menu." : "Server start requested from the tray menu.");
         await PerformAsync(async () =>
         {
             SetStatus(new ServerStatus(ServerState.Checking, false));
@@ -130,6 +152,11 @@ internal sealed class TrayContext : ApplicationContext
         var status = await _controller.ProbeAsync(_shutdown.Token);
         if (!_disposed)
         {
+            if (TrayLog.DescribeTransition(_loggedState, status.State) is { } change)
+            {
+                TrayLog.Info(change);
+                _loggedState = status.State;
+            }
             SetStatus(status);
         }
     }
@@ -265,6 +292,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _disposed = true;
             Application.Idle -= OnFirstIdle;
+            Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
             _timer.Stop();
             _shutdown.Cancel();
             _icon.Visible = false;
