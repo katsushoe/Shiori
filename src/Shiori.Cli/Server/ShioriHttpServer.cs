@@ -27,6 +27,8 @@ internal static class ShioriHttpServer
         var builder = WebApplication.CreateBuilder(options);
         builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, port));
         builder.Configuration["AllowedHosts"] = "localhost;127.0.0.1;[::1]";
+        // The tray polls /health every few seconds; per-request information logs would fill the log file.
+        builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
         builder.Logging.AddProvider(new FileLoggerProvider(InstallationLayout.GetDirectory("logs")));
         builder.Services.AddSingleton(_ => new NativeEngineRegistry(
             allowedWorkspaces,

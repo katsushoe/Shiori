@@ -24,6 +24,7 @@ internal sealed class TrayContext : ApplicationContext
     private bool _initialized;
     private bool _disposed;
     private ServerState? _loggedState;
+    private bool _probeFailed;
 
     /// <summary>Why the tray is closing, written to the tray log on exit.</summary>
     internal string ExitReason { get; private set; } = "the message loop ended without a recorded request";
@@ -152,6 +153,9 @@ internal sealed class TrayContext : ApplicationContext
         var status = await _controller.ProbeAsync(_shutdown.Token);
         if (!_disposed)
         {
+            var failedBefore = _probeFailed;
+            _probeFailed = status.State == ServerState.Error;
+            status = status with { State = SelectDisplayState(_loggedState, status.State, failedBefore) };
             if (TrayLog.DescribeTransition(_loggedState, status.State) is { } change)
             {
                 TrayLog.Info(change);
@@ -160,6 +164,10 @@ internal sealed class TrayContext : ApplicationContext
             SetStatus(status);
         }
     }
+
+    /// <summary>Keeps showing a running server until two consecutive checks fail, since one can time out under heavy load.</summary>
+    internal static ServerState SelectDisplayState(ServerState? shown, ServerState probed, bool failedBefore) =>
+        probed == ServerState.Error && shown == ServerState.Running && !failedBefore ? ServerState.Running : probed;
 
     private void SetStatus(ServerStatus status)
     {
