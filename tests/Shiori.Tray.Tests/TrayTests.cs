@@ -123,6 +123,19 @@ public sealed class TrayTests
         Assert.False(result.CanStop);
     }
 
+    [Theory]
+    [InlineData(1, 3, false, 1)]
+    [InlineData(1, 3, true, 3)]
+    [InlineData(3, 3, true, 3)]
+    [InlineData(2, 3, false, 3)]
+    [InlineData(null, 3, false, 3)]
+    [InlineData(1, 2, false, 2)]
+    [InlineData(3, 1, true, 1)]
+    public void SelectDisplayState_ProbeResult_HidesOnlyFirstFailureWhileRunning(
+        int? shown, int probed, bool failedBefore, int expected) =>
+        Assert.Equal((ServerState)expected,
+            TrayContext.SelectDisplayState((ServerState?)shown, (ServerState)probed, failedBefore));
+
     [Fact]
     public void Format_LogLine_UsesServerLogLayout()
     {
