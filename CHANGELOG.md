@@ -4,6 +4,16 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-05
+
+### Fixed
+
+- The tray no longer shows an error when a single health check times out
+  while the server is running, for example under heavy CPU load. It shows an
+  error only after two consecutive checks fail.
+- The server no longer writes an information line to its log for every
+  `/health` request from the tray; ASP.NET Core logs are limited to warnings.
+
 ## [2.5.4] - 2026-12-03
 
 ### Added
