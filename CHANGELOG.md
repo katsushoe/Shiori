@@ -4,6 +4,17 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-06
+
+### Fixed
+
+- The tray now starts the server after sign-in even when its first check
+  times out under heavy load. Until a check shows the server running or
+  stopped, each periodic check decides again, and the server is started once
+  it is found stopped. Before this fix the tray left the server stopped.
+- Starting or stopping the server from the tray menu cancels the pending
+  automatic start.
+
 ## [2.5.5] - 2026-12-05
 
 ### Fixed
