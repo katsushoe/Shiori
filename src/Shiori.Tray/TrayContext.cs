@@ -25,6 +25,9 @@ internal sealed class TrayContext : ApplicationContext
     private bool _disposed;
     private ServerState? _loggedState;
     private bool _probeFailed;
+    // Set until a check at tray startup shows the server running or stopped; a timed-out check decides nothing.
+    private bool _startPending = true;
+    private bool _startRetryLogged;
 
     /// <summary>Why the tray is closing, written to the tray log on exit.</summary>
     internal string ExitReason { get; private set; } = "the message loop ended without a recorded request";
@@ -69,21 +72,56 @@ internal sealed class TrayContext : ApplicationContext
         }
         _initialized = true;
         Application.Idle -= OnFirstIdle;
-        await PerformAsync(async () =>
-        {
-            var status = await _controller.ProbeAsync(_shutdown.Token);
-            if (status.State == ServerState.Stopped)
-            {
-                TrayLog.Info("Server is not running at tray startup; starting it.");
-                await _controller.StartAsync(_shutdown.Token);
-            }
-            else
-            {
-                TrayLog.Info($"Server state at tray startup: {status.State}; not starting another process.");
-            }
-            await RefreshAsync();
-        });
+        await PerformAsync(RefreshAsync);
     }
+
+    /// <summary>Starts the server once a startup check finds it stopped; an unresolved check is retried by the next refresh.</summary>
+    private async Task<ServerStatus> ResolveStartupAsync(ServerStatus status)
+    {
+        switch (SelectStartupAction(_startPending, status.State))
+        {
+            case StartupAction.Start:
+                _startPending = false;
+                TrayLog.Info("Server is not running at tray startup; starting it.");
+                try
+                {
+                    await _controller.StartAsync(_shutdown.Token);
+                }
+                catch (ServerStateUnknownException)
+                {
+                    // The check inside the start failed before any process was launched; decide again at the next refresh.
+                    _startPending = true;
+                    TrayLog.Info("Server state became unknown before starting; checking again.");
+                    return status with { State = ServerState.Error };
+                }
+                return await _controller.ProbeAsync(_shutdown.Token);
+            case StartupAction.Settle:
+                _startPending = false;
+                TrayLog.Info($"Server state at tray startup: {status.State}; not starting another process.");
+                return status;
+            case StartupAction.Retry:
+                if (!_startRetryLogged)
+                {
+                    _startRetryLogged = true;
+                    TrayLog.Info("Server state at tray startup is unknown (the check failed); checking again before starting.");
+                }
+                return status;
+            default:
+                return status;
+        }
+    }
+
+    internal enum StartupAction { None, Start, Settle, Retry }
+
+    /// <summary>Decides the startup step: start only a stopped server, and retry when the check could not tell.</summary>
+    internal static StartupAction SelectStartupAction(bool pending, ServerState probed) => !pending
+        ? StartupAction.None
+        : probed switch
+        {
+            ServerState.Stopped => StartupAction.Start,
+            ServerState.Running => StartupAction.Settle,
+            _ => StartupAction.Retry,
+        };
 
     private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs eventArgs)
     {
@@ -99,6 +137,8 @@ internal sealed class TrayContext : ApplicationContext
             return;
         }
         TrayLog.Info(stop ? "Server stop requested from the tray menu." : "Server start requested from the tray menu.");
+        // A user choice replaces the pending startup decision, so a stopped server is not restarted automatically.
+        _startPending = false;
         await PerformAsync(async () =>
         {
             SetStatus(new ServerStatus(ServerState.Checking, false));
@@ -151,6 +191,10 @@ internal sealed class TrayContext : ApplicationContext
     private async Task RefreshAsync()
     {
         var status = await _controller.ProbeAsync(_shutdown.Token);
+        if (_startPending && !_disposed)
+        {
+            status = await ResolveStartupAsync(status);
+        }
         if (!_disposed)
         {
             var failedBefore = _probeFailed;

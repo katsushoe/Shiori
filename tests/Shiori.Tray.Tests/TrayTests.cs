@@ -136,6 +136,17 @@ public sealed class TrayTests
         Assert.Equal((ServerState)expected,
             TrayContext.SelectDisplayState((ServerState?)shown, (ServerState)probed, failedBefore));
 
+    [Theory]
+    [InlineData(true, 2, 1)]
+    [InlineData(true, 1, 2)]
+    [InlineData(true, 3, 3)]
+    [InlineData(true, 0, 3)]
+    [InlineData(false, 2, 0)]
+    [InlineData(false, 3, 0)]
+    public void SelectStartupAction_StartupCheck_StartsOnlyConfirmedStoppedServer(
+        bool pending, int probed, int expected) =>
+        Assert.Equal((TrayContext.StartupAction)expected, TrayContext.SelectStartupAction(pending, (ServerState)probed));
+
     [Fact]
     public void Format_LogLine_UsesServerLogLayout()
     {

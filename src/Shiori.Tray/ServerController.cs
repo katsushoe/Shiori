@@ -10,6 +10,10 @@ internal enum ServerState { Checking, Running, Stopped, Error }
 
 internal sealed record ServerStatus(ServerState State, bool CanStop);
 
+/// <summary>Thrown before any process is launched when the health check cannot tell whether a server is running.</summary>
+internal sealed class ServerStateUnknownException()
+    : InvalidOperationException("Server health must be resolved before starting another process.");
+
 internal sealed class ServerController(string binaryDirectory, int port) : IDisposable
 {
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
@@ -63,7 +67,7 @@ internal sealed class ServerController(string binaryDirectory, int port) : IDisp
         }
         if (status.State != ServerState.Stopped)
         {
-            throw new InvalidOperationException("Server health must be resolved before starting another process.");
+            throw new ServerStateUnknownException();
         }
         var start = new ProcessStartInfo(Path.Combine(binaryDirectory, "shiori.exe"))
         {
