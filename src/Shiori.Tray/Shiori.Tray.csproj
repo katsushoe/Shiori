@@ -5,7 +5,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Shiori.Tray</AssemblyName>
     <ApplicationIcon>Assets\Shiori.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Shiori.ico" LogicalName="Shiori.Tray.Icon" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Shiori.Cli\Shiori.Cli.csproj" />
   </ItemGroup>
