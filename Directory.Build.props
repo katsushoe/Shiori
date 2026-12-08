@@ -5,10 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
-    <VersionPrefix>2.5.6.0</VersionPrefix>
-    <AssemblyVersion>2.5.6.0</AssemblyVersion>
-    <FileVersion>2.5.6.0</FileVersion>
-    <InformationalVersion>2.5.6.0</InformationalVersion>
+    <VersionPrefix>2.5.7.0</VersionPrefix>
+    <AssemblyVersion>2.5.7.0</AssemblyVersion>
+    <FileVersion>2.5.7.0</FileVersion>
+    <InformationalVersion>2.5.7.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>Akatsukisoft</Company>
     <Authors>Akatsukisoft</Authors>

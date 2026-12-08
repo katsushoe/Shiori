@@ -4,6 +4,16 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-08
+
+### Added
+
+- The notification-area icon now shows the server state as a lamp in its
+  lower-right corner: green (running), yellow (checking), red (error) or gray
+  (stopped). Before this change the state was visible only in the tray menu.
+  The lamp size and colors match the other Akatsukisoft tray applications, and
+  the menu lamp uses the same colors.
+
 ## [2.5.6] - 2026-12-06
 
 ### Fixed

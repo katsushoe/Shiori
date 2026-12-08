@@ -9,7 +9,9 @@ namespace Shiori.Tray;
 internal sealed class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon _icon;
-    private readonly Icon _applicationIcon;
+    private readonly Bitmap _applicationImage;
+    private Icon? _trayIcon;
+    private ServerState? _trayIconState;
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _server = new(TrayText.Get("Server"));
     private readonly ToolStripMenuItem _status = new() { Enabled = false };
@@ -52,8 +54,10 @@ internal sealed class TrayContext : ApplicationContext
             ExitThread();
         });
         Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
-        _applicationIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? (Icon)SystemIcons.Application.Clone();
-        _icon = new NotifyIcon { Icon = _applicationIcon, Text = "Shiori", ContextMenuStrip = _menu, Visible = true };
+        _applicationImage = TrayIcons.LoadApplicationImage();
+        _icon = new NotifyIcon { Text = "Shiori", ContextMenuStrip = _menu };
+        UpdateTrayIcon(ServerState.Checking);
+        _icon.Visible = true;
         _icon.DoubleClick += async (_, _) => await PerformAsync(RefreshAsync);
         _refresh.Click += async (_, _) => await PerformAsync(RefreshAsync);
         _start.Click += async (_, _) => await ChangeServerAsync(false);
@@ -223,6 +227,21 @@ internal sealed class TrayContext : ApplicationContext
         var oldImage = _server.Image;
         _server.Image = CreateLamp(status.State);
         oldImage?.Dispose();
+        UpdateTrayIcon(status.State);
+    }
+
+    /// <summary>Shows the server state as a lamp on the notification-area icon, rebuilding it only when the state changes.</summary>
+    private void UpdateTrayIcon(ServerState state)
+    {
+        if (_trayIconState == state)
+        {
+            return;
+        }
+        var oldIcon = _trayIcon;
+        _trayIcon = TrayIcons.Create(_applicationImage, SystemInformation.SmallIconSize, state);
+        _trayIconState = state;
+        _icon.Icon = _trayIcon;
+        oldIcon?.Dispose();
     }
 
     internal static Bitmap CreateLamp(ServerState state)
@@ -230,14 +249,7 @@ internal sealed class TrayContext : ApplicationContext
         var image = new Bitmap(20, 12);
         using var graphics = Graphics.FromImage(image);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        var color = state switch
-        {
-            ServerState.Running => Color.ForestGreen,
-            ServerState.Stopped => Color.Gray,
-            ServerState.Checking => Color.Goldenrod,
-            _ => Color.Firebrick,
-        };
-        using var brush = new SolidBrush(color);
+        using var brush = new SolidBrush(TrayIcons.LampColor(state));
         using var outline = new Pen(Color.FromArgb(90, Color.Black));
         using var path = new GraphicsPath();
         path.AddArc(1, 1, 10, 10, 90, 180);
@@ -349,7 +361,8 @@ internal sealed class TrayContext : ApplicationContext
             _shutdown.Cancel();
             _icon.Visible = false;
             _icon.Dispose();
-            _applicationIcon.Dispose();
+            _trayIcon?.Dispose();
+            _applicationImage.Dispose();
             _server.Image?.Dispose();
             _menu.Dispose();
             _timer.Dispose();

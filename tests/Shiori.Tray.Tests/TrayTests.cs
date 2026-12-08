@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Drawing;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -71,10 +72,10 @@ public sealed class TrayTests
     }
 
     [Theory]
-    [InlineData(1, 34, 139, 34)]
-    [InlineData(2, 128, 128, 128)]
-    [InlineData(0, 218, 165, 32)]
-    [InlineData(3, 178, 34, 34)]
+    [InlineData(1, 40, 190, 70)]
+    [InlineData(2, 150, 150, 150)]
+    [InlineData(0, 240, 170, 30)]
+    [InlineData(3, 215, 50, 45)]
     public void Lamp_ServerState_ShowsDistinctColor(int state, int red, int green, int blue)
     {
         using var lamp = TrayContext.CreateLamp((ServerState)state);
@@ -172,4 +173,46 @@ public sealed class TrayTests
     [InlineData(null, 0)]
     public void DescribeTransition_UnchangedOrChecking_ReturnsNull(int? previous, int current) =>
         Assert.Null(TrayLog.DescribeTransition((ServerState?)previous, (ServerState)current));
+
+    [Theory]
+    [InlineData(1, 40, 190, 70)]
+    [InlineData(2, 150, 150, 150)]
+    [InlineData(0, 240, 170, 30)]
+    [InlineData(3, 215, 50, 45)]
+    public void DrawWithLamp_ServerState_DrawsLampInLowerRightCorner(int state, int red, int green, int blue)
+    {
+        // 32 px gives a ring wider than the anti-aliased edge, so (24, 17) is solid white.
+        using var application = new Bitmap(32, 32);
+        using (var graphics = Graphics.FromImage(application))
+        {
+            graphics.Clear(Color.Blue);
+        }
+
+        using var image = TrayIcons.DrawWithLamp(application, new Size(32, 32),
+            TrayIcons.LampColor((ServerState)state));
+
+        var center = image.GetPixel(24, 24);
+        Assert.Equal((red, green, blue), ((int)center.R, (int)center.G, (int)center.B));
+        Assert.Equal(Color.Blue.ToArgb(), image.GetPixel(4, 4).ToArgb());
+        var ring = image.GetPixel(24, 17);
+        Assert.Equal((255, 255, 255), ((int)ring.R, (int)ring.G, (int)ring.B));
+    }
+
+    [Theory]
+    [InlineData(10, 7f)]
+    [InlineData(16, 8f)]
+    [InlineData(24, 12f)]
+    [InlineData(32, 16f)]
+    public void LampDiameter_IconWidth_IsHalfWidthAndAtLeastSevenPixels(int width, float expected) =>
+        Assert.Equal(expected, TrayIcons.LampDiameter(new Size(width, width)));
+
+    [Fact]
+    public void Create_EmbeddedApplicationIcon_ReturnsIconOfRequestedSize()
+    {
+        using var application = TrayIcons.LoadApplicationImage();
+
+        using var icon = TrayIcons.Create(application, new Size(24, 24), ServerState.Running);
+
+        Assert.Equal(new Size(24, 24), icon.Size);
+    }
 }

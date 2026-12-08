@@ -22,6 +22,13 @@ stdio bridge processes must remain independent of the tray's lifetime.
 - The MCP server submenu displays green (running), gray (stopped), yellow
   (checking or changing state), or red (error), with text labels. Explicit
   start/stop actions ask for confirmation. Exit closes only the tray.
+- The notification-area icon shows the same state as a lamp in its lower-right
+  corner (added in 2.5.7), matching the Itoguruma, Yosuga, KelpieSSH and Moyai
+  trays. The embedded application icon is drawn at the system small-icon size;
+  the lamp diameter is half the icon width (at least 7 px) with a white ring of
+  one seventh of the diameter. Colors are shared with the menu lamp: running
+  (40, 190, 70), checking (240, 170, 30), error (215, 50, 45) and stopped
+  (150, 150, 150). The icon is rebuilt only when the state changes.
 - Add a private named pipe to the Windows HTTP host. Its name includes a hash
   of installation root, user identity and HTTP port. Both ends use
   `PipeOptions.CurrentUserOnly`; Windows checks account and elevation level.
@@ -61,7 +68,7 @@ exercise MSI autostart; building an MSI does not alter the installed application
 `Shiori.Tray` supplies the menu, health probe and controller. `ServerControl`
 defines the client protocol, and `ServerControlService` handles server requests.
 Tests cover control isolation, status/stop behavior, invalid requests, health
-validation, language resources, port arguments and lamp colors. Windows package
+validation, language resources, port arguments, lamp colors and the tray-icon lamp position and size. Windows package
 builds verify self-contained publishing and MSI validation. README and CONFIG
 describe startup, controls, legacy behavior and the independent tray lifetime.
 
