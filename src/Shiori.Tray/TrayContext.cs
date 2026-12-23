@@ -30,6 +30,14 @@ internal sealed class TrayContext : ApplicationContext
     // Set until a check at tray startup shows the server running or stopped; a timed-out check decides nothing.
     private bool _startPending = true;
     private bool _startRetryLogged;
+    // The server can exit during sign-in while a drive or another dependency is not ready yet.
+    private static readonly TimeSpan[] StartRetryDelays =
+    [
+        TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(40),
+        TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60),
+    ];
+    private int _startFailures;
+    private long _nextStartTick;
 
     /// <summary>Why the tray is closing, written to the tray log on exit.</summary>
     internal string ExitReason { get; private set; } = "the message loop ended without a recorded request";
@@ -82,7 +90,7 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Starts the server once a startup check finds it stopped; an unresolved check is retried by the next refresh.</summary>
     private async Task<ServerStatus> ResolveStartupAsync(ServerStatus status)
     {
-        switch (SelectStartupAction(_startPending, status.State))
+        switch (SelectStartupAction(_startPending, status.State, Environment.TickCount64 < _nextStartTick))
         {
             case StartupAction.Start:
                 _startPending = false;
@@ -97,6 +105,19 @@ internal sealed class TrayContext : ApplicationContext
                     _startPending = true;
                     TrayLog.Info("Server state became unknown before starting; checking again.");
                     return status with { State = ServerState.Error };
+                }
+                catch (ServerExitedException exception)
+                {
+                    _startFailures++;
+                    if (GetStartRetryDelay(_startFailures) is not { } delay)
+                    {
+                        throw;
+                    }
+                    _startPending = true;
+                    _nextStartTick = Environment.TickCount64 + (long)delay.TotalMilliseconds;
+                    TrayErrors.Log(exception);
+                    TrayLog.Info(string.Create(CultureInfo.InvariantCulture,
+                        $"Automatic start attempt {_startFailures} of {StartRetryDelays.Length + 1} failed; trying again in {delay.TotalSeconds} seconds."));
                 }
                 return await _controller.ProbeAsync(_shutdown.Token);
             case StartupAction.Settle:
@@ -115,14 +136,18 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    internal enum StartupAction { None, Start, Settle, Retry }
+    internal enum StartupAction { None, Start, Settle, Retry, Wait }
 
-    /// <summary>Decides the startup step: start only a stopped server, and retry when the check could not tell.</summary>
-    internal static StartupAction SelectStartupAction(bool pending, ServerState probed) => !pending
+    /// <summary>Gets the wait before the next automatic start, or null when the attempts are used up.</summary>
+    internal static TimeSpan? GetStartRetryDelay(int failures) =>
+        failures <= StartRetryDelays.Length ? StartRetryDelays[failures - 1] : null;
+
+    /// <summary>Decides the startup step: start only a stopped server whose retry wait is over, and retry when the check could not tell.</summary>
+    internal static StartupAction SelectStartupAction(bool pending, ServerState probed, bool waiting) => !pending
         ? StartupAction.None
         : probed switch
         {
-            ServerState.Stopped => StartupAction.Start,
+            ServerState.Stopped => waiting ? StartupAction.Wait : StartupAction.Start,
             ServerState.Running => StartupAction.Settle,
             _ => StartupAction.Retry,
         };

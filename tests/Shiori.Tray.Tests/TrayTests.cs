@@ -138,15 +138,30 @@ public sealed class TrayTests
             TrayContext.SelectDisplayState((ServerState?)shown, (ServerState)probed, failedBefore));
 
     [Theory]
-    [InlineData(true, 2, 1)]
-    [InlineData(true, 1, 2)]
-    [InlineData(true, 3, 3)]
-    [InlineData(true, 0, 3)]
-    [InlineData(false, 2, 0)]
-    [InlineData(false, 3, 0)]
+    [InlineData(true, 2, false, 1)]
+    [InlineData(true, 1, false, 2)]
+    [InlineData(true, 3, false, 3)]
+    [InlineData(true, 0, false, 3)]
+    [InlineData(false, 2, false, 0)]
+    [InlineData(false, 3, false, 0)]
+    [InlineData(true, 2, true, 4)]
+    [InlineData(true, 1, true, 2)]
+    [InlineData(true, 3, true, 3)]
+    [InlineData(false, 2, true, 0)]
     public void SelectStartupAction_StartupCheck_StartsOnlyConfirmedStoppedServer(
-        bool pending, int probed, int expected) =>
-        Assert.Equal((TrayContext.StartupAction)expected, TrayContext.SelectStartupAction(pending, (ServerState)probed));
+        bool pending, int probed, bool waiting, int expected) =>
+        Assert.Equal((TrayContext.StartupAction)expected,
+            TrayContext.SelectStartupAction(pending, (ServerState)probed, waiting));
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(2, 20)]
+    [InlineData(3, 40)]
+    [InlineData(4, 60)]
+    [InlineData(5, 60)]
+    [InlineData(6, null)]
+    public void GetStartRetryDelay_FailureCount_StopsAfterLimitedAttempts(int failures, int? expectedSeconds) =>
+        Assert.Equal(expectedSeconds, (int?)TrayContext.GetStartRetryDelay(failures)?.TotalSeconds);
 
     [Fact]
     public void Format_LogLine_UsesServerLogLayout()

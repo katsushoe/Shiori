@@ -216,10 +216,19 @@ static async Task<int> RunFindAsync(string[] arguments)
     return 0;
 }
 
-static Task<int> RunServerAsync(string[] arguments)
+static async Task<int> RunServerAsync(string[] arguments)
 {
     var port = int.TryParse(GetOption(arguments, "--port"), out var parsed) ? parsed : 39473;
-    return ShioriHttpServer.RunAsync(port);
+    try
+    {
+        return await ShioriHttpServer.RunAsync(port).ConfigureAwait(false);
+    }
+    catch (Exception exception)
+    {
+        // The tray starts the server without a console, so standard error alone would lose the reason.
+        ServerFailureLog.Write(exception, InstallationLayout.GetDirectory("logs"));
+        throw;
+    }
 }
 
 static Task<int> RunBridgeAsync(string[] arguments)

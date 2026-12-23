@@ -14,6 +14,10 @@ internal sealed record ServerStatus(ServerState State, bool CanStop);
 internal sealed class ServerStateUnknownException()
     : InvalidOperationException("Server health must be resolved before starting another process.");
 
+/// <summary>Thrown when the launched server process ends before it becomes healthy; the server log holds the reason.</summary>
+internal sealed class ServerExitedException(int exitCode)
+    : InvalidOperationException($"Server exited with code {exitCode}.");
+
 internal sealed class ServerController(string binaryDirectory, int port) : IDisposable
 {
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
@@ -88,7 +92,7 @@ internal sealed class ServerController(string binaryDirectory, int port) : IDisp
                 timeout.Token.ThrowIfCancellationRequested();
                 if (process.HasExited)
                 {
-                    throw new InvalidOperationException($"Server exited with code {process.ExitCode}.");
+                    throw new ServerExitedException(process.ExitCode);
                 }
                 if ((await ProbeAsync(timeout.Token).ConfigureAwait(false)).State == ServerState.Running)
                 {

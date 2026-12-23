@@ -69,7 +69,13 @@ IPC requests time out after two seconds, health checks after five seconds;
 startup waits at most 120 seconds and shutdown at most 15 seconds. Cold startup
 on the development Windows host exceeded the initial 15-second deadline, so
 startup uses the longer bounded wait. No automatic restart occurs after an
-explicit stop or crash.
+explicit stop or crash. The automatic start at tray launch is the exception:
+when the launched server exits before it becomes healthy, for example because a
+registered drive is not ready yet, the tray tries again up to five times after
+10, 20, 40, 60 and 60 seconds. A start or stop from the menu cancels the
+remaining attempts. The server writes the reason for ending with an error to its
+own log because the tray does not capture its standard error: the server may
+outlive the tray, so it must not depend on a pipe owned by the tray.
 Tray failures are logged to `logs/shiori-tray.log` and shown with an application
 error dialog. The existing server writes its own logs. If the tray starts before
 the taskbar exists, Windows Forms adds the icon when Explorer creates the

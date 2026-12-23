@@ -4,6 +4,16 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The tray tried to start the server only once at sign-in. When the server
+  exited during that start, it stayed stopped until the next sign-in. The tray
+  now tries again up to five times, waiting 10, 20, 40, 60 and 60 seconds, and
+  shows an error dialog only after the last attempt fails.
+- The reason why the server ended with an error is now written to the server
+  log. It was written only to standard error, which is not visible when the
+  tray starts the server.
+
 ## [2.5.8] - 2026-12-23
 
 ### Added
