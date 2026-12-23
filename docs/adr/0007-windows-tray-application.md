@@ -37,8 +37,14 @@ stdio bridge processes must remain independent of the tray's lifetime.
   It does not terminate processes by name, kill the server, or stop bridges.
 - A legacy server without this pipe can be monitored but cannot be stopped
   through the tray. The user must update/restart that server separately.
-- MSI and ZIP contain both applications. MSI's existing AUTOSTART choice now
-  registers the tray in HKCU Run. A per-user Start menu shortcut allows manual
+- MSI and ZIP contain both applications. MSI's existing AUTOSTART choice
+  registers a per-user Task Scheduler logon task (since 2.5.8; HKCU Run before).
+  Explorer processes the Run key, so a crash of Explorer during sign-in left the
+  tray and server stopped; the Task Scheduler service does not depend on
+  Explorer. The task runs `Shiori.Tray.exe` with the user's interactive token,
+  least privilege, normal priority and no time limit. Its name contains the user
+  SID because task names are shared by all users. `shiori autostart` owns the
+  registration and the installer calls it. A per-user Start menu shortcut allows manual
   startup. Configuration and data preservation follow ADR 0006.
 
 ## Alternatives
@@ -50,6 +56,11 @@ stdio bridge processes must remain independent of the tray's lifetime.
 - Add HTTP shutdown: rejected because control need not be exposed to browser
   requests or share MCP token permissions.
 
+- Keep the Run key as a second entry: rejected because two registrations would
+  have to be kept in sync and the task alone covers a normal sign-in.
+- Run the server as a Windows service: rejected because it needs administrator
+  privileges and the server uses per-user settings and DPAPI data.
+
 ## Security and operations
 
 No administrator privileges or Windows service are required. Control is scoped
@@ -60,8 +71,10 @@ on the development Windows host exceeded the initial 15-second deadline, so
 startup uses the longer bounded wait. No automatic restart occurs after an
 explicit stop or crash.
 Tray failures are logged to `logs/shiori-tray.log` and shown with an application
-error dialog. The existing server writes its own logs. A logon is needed to
-exercise MSI autostart; building an MSI does not alter the installed application.
+error dialog. The existing server writes its own logs. If the tray starts before
+the taskbar exists, Windows Forms adds the icon when Explorer creates the
+taskbar. Registration failure fails the installation; `AUTOSTART=0` avoids it on
+computers where policy forbids tasks. A logon is needed to exercise MSI autostart; building an MSI does not alter the installed application.
 
 ## Implementation and verification
 

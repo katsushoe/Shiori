@@ -59,6 +59,7 @@ shiori stats [--days <1-3650>]
 shiori config claude [--port <1-65535>] [--name <server-name>]
 shiori config codex [--port <1-65535>] [--name <server-name>]
 shiori config init [--language <en-US|ja-JP>]
+shiori autostart <enable|disable|status>
 shiori serve [--port <1-65535>]
 shiori mcp [--port <1-65535>]
 ```
@@ -70,6 +71,11 @@ protected token and relays newline-delimited JSON-RPC between stdin/stdout and
 configuration that starts `shiori mcp`. `config init` creates `config\shiori.ini`
 with the given language only when the file does not exist; the installer runs
 it so upgrades keep existing settings.
+
+`autostart enable` registers a Task Scheduler entry that starts the adjacent
+`Shiori.Tray.exe` when the current user signs in; administrator privileges are
+not required. `autostart disable` removes it, and `autostart status` shows
+whether it is registered. The installer runs the same commands.
 
 `workspace add` registers the workspace and automatically rebuilds its index
 while showing progress in the console. Registered workspaces are the MCP access

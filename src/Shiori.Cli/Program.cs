@@ -24,6 +24,7 @@ static async Task<int> RunAsync(string[] arguments)
             "find" => await RunFindAsync(arguments[1..]).ConfigureAwait(false),
             "index" => await RunIndexAsync(arguments[1..]).ConfigureAwait(false),
             "config" => RunConfig(arguments[1..]),
+            "autostart" => await RunAutostartAsync(arguments[1..]).ConfigureAwait(false),
             "workspace" => await RunWorkspaceAsync(arguments[1..]).ConfigureAwait(false),
             "doctor" => await DoctorRunner.RunAsync().ConfigureAwait(false),
             "stats" => await RunStatsAsync(arguments[1..]).ConfigureAwait(false),
@@ -85,6 +86,33 @@ static int RunConfig(string[] arguments)
         _ => throw new ArgumentException(CliText.Format("UnknownConfigTarget", arguments[0])),
     };
     Console.WriteLine(configuration);
+    return 0;
+}
+
+static async Task<int> RunAutostartAsync(string[] arguments)
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        return Fail(CliText.Get("AutostartWindowsOnly"));
+    }
+    switch (arguments.FirstOrDefault())
+    {
+        case "enable":
+            await AutostartTask.EnableAsync().ConfigureAwait(false);
+            break;
+        case "disable":
+            await AutostartTask.DisableAsync().ConfigureAwait(false);
+            break;
+        case "status":
+            break;
+        default:
+            return Fail(CliText.Get("AutostartCommandRequired"));
+    }
+    WriteJson(new
+    {
+        Enabled = await AutostartTask.IsEnabledAsync().ConfigureAwait(false),
+        TaskName = AutostartTask.GetTaskName(AutostartTask.GetCurrentUserSid()),
+    });
     return 0;
 }
 

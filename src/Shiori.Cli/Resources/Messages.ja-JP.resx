@@ -20,6 +20,8 @@
   <data name="IndexStart" xml:space="preserve"><value>インデクスを作成します：{0}</value></data>
   <data name="IndexProgress" xml:space="preserve"><value>{0}% {1}/{2} {3}</value></data>
   <data name="IndexComplete" xml:space="preserve"><value>インデクス作成が終了しました：{0}（{1}ファイル）</value></data>
+  <data name="AutostartCommandRequired" xml:space="preserve"><value>autostartにはenable、disable、statusのいずれかが必要です。</value></data>
+  <data name="AutostartWindowsOnly" xml:space="preserve"><value>autostartはWindowsでのみ使用できます。</value></data>
   <data name="Usage" xml:space="preserve"><value>使用方法:
     shiori version
     shiori find [&lt;クエリ&gt;] [--name-starts-with &lt;文字列&gt;] [--name-ends-with &lt;文字列&gt;] [--allow &lt;ディレクトリ&gt; ...] [--limit &lt;1-100&gt;]
@@ -34,6 +36,7 @@
   shiori config claude [--port &lt;1-65535&gt;] [--name &lt;サーバー名&gt;]
   shiori config codex [--port &lt;1-65535&gt;] [--name &lt;サーバー名&gt;]
   shiori config init [--language &lt;en-US|ja-JP&gt;]
+  shiori autostart &lt;enable|disable|status&gt;
   shiori serve [--port &lt;1-65535&gt;]
   shiori mcp [--port &lt;1-65535&gt;]</value></data>
 </root>

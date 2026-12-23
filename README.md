@@ -24,7 +24,8 @@ Development Windows packages include `bin\Shiori.Tray.exe`. After installation, 
 **Shiori** from the Windows Start menu. For ZIP installations, open that executable
 from the extracted `bin` folder. It starts the MCP server without a console, or
 attaches to the server already running on port 39473. MSI's **Start Shiori
-automatically when I log on** option starts the tray at logon.
+automatically when I log on** option starts the tray at logon through Task
+Scheduler. For ZIP installations, run `shiori autostart enable`.
 
 Right-click the Shiori notification-area icon (inside the taskbar's hidden-icons
 menu if necessary). **MCP server** contains status, **Check status**, **Start** and

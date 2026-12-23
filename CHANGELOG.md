@@ -4,6 +4,20 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-12-23
+
+### Added
+
+- `shiori autostart <enable|disable|status>` manages the Task Scheduler entry
+  that starts the tray at sign-in, including for ZIP installations.
+
+### Changed
+
+- The installer now starts the tray at sign-in through a per-user Task
+  Scheduler entry instead of the `Run` registry key. Explorer processes the
+  `Run` key, so the tray did not start when Explorer crashed during sign-in.
+  Upgrading removes the old `Run` entry.
+
 ## [2.5.7] - 2026-12-08
 
 ### Added
