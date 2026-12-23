@@ -23,8 +23,8 @@
     <MediaTemplate EmbedCab="yes" />
 
     <!--
-      AUTOSTART controls whether the per-user "run at logon" registry entry
-      (AutostartRegistry component, below) is installed. The AutostartDlg UI
+      AUTOSTART controls whether the per-user Task Scheduler entry that starts
+      the tray at logon (AutostartTask component, below) is registered. The AutostartDlg UI
       page lets the user toggle it; the property defaults to enabled so a
       silent/unattended install (msiexec /i ... /qn) still gets auto-start.
       Advanced silent installs can opt out with AUTOSTART=0.
@@ -95,18 +95,15 @@
     </Component>
 
     <!--
-      Per-user "run at logon" entry. The Windows GUI tray application
-      starts or attaches to the MCP server without a console window.
-      Only installed when
-      AUTOSTART = "1" (see AutostartDlg).
+      Remembers the logon autostart choice (AUTOSTART = "1", see AutostartDlg).
+      The custom actions below follow this component's state, so a repair
+      keeps the choice made at installation. The task itself is registered by
+      "shiori autostart enable". Versions up to 2.5.7 used the HKCU Run key in
+      component 6e2df6a4-6a26-4f6a-9b7a-2c9f3a1f7c3a; that component is no
+      longer authored, so removing the old version deletes the Run value.
     -->
-    <Component Id="AutostartRegistry" Directory="BINFOLDER" Guid="6e2df6a4-6a26-4f6a-9b7a-2c9f3a1f7c3a" Condition='AUTOSTART = "1"'>
-      <RegistryValue Root="HKCU"
-                      Key="Software\Microsoft\Windows\CurrentVersion\Run"
-                      Name="Shiori"
-                      Type="string"
-                      Value="&quot;[BINFOLDER]Shiori.Tray.exe&quot;"
-                      KeyPath="yes" />
+    <Component Id="AutostartTask" Directory="BINFOLDER" Guid="0d4c1c0e-6f0b-4b1d-9a57-3f0f2f6f5b21" Condition='AUTOSTART = "1"'>
+      <RegistryValue Root="HKCU" Key="Software\Akatsukisoft\Shiori\Components" Name="AutostartTask" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <StandardDirectory Id="ProgramMenuFolder">
@@ -143,8 +140,31 @@
                   Execute="deferred"
                   Impersonate="yes"
                   Return="check" />
+    <CustomAction Id="EnableAutostart"
+                  Directory="BINFOLDER"
+                  ExeCommand="&quot;[BINFOLDER]shiori.exe&quot; autostart enable"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="check" />
+    <!-- Removes a task left by an earlier version when autostart is not selected. -->
+    <CustomAction Id="DisableAutostart"
+                  Directory="BINFOLDER"
+                  ExeCommand="&quot;[BINFOLDER]shiori.exe&quot; autostart disable"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="check" />
+    <CustomAction Id="RemoveAutostart"
+                  Directory="BINFOLDER"
+                  ExeCommand="&quot;[BINFOLDER]shiori.exe&quot; autostart disable"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="InitializeConfig" After="InstallFiles" Condition='NOT REMOVE~="ALL"' />
+      <Custom Action="EnableAutostart" After="InitializeConfig" Condition='$AutostartTask = 3' />
+      <Custom Action="DisableAutostart" After="EnableAutostart" Condition='NOT Installed AND NOT ($AutostartTask = 3)' />
+      <!-- During an upgrade the old version is removed last and must keep the new version's task. -->
+      <Custom Action="RemoveAutostart" Before="RemoveFiles" Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
     </InstallExecuteSequence>
 
     <Feature Id="MainFeature" Title="Shiori" Level="1">
@@ -156,7 +176,7 @@
       <ComponentRef Id="PreserveDataDirectory" />
       <ComponentRef Id="PathEnvironment" />
       <ComponentRef Id="RegistryKeyPath" />
-      <ComponentRef Id="AutostartRegistry" />
+      <ComponentRef Id="AutostartTask" />
       <ComponentRef Id="TrayShortcut" />
     </Feature>
 

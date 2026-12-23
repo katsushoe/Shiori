@@ -52,6 +52,7 @@ shiori stats [--days <1-3650>]
 shiori config claude [--port <1-65535>] [--name <サーバー名>]
 shiori config codex [--port <1-65535>] [--name <サーバー名>]
 shiori config init [--language <en-US|ja-JP>]
+shiori autostart <enable|disable|status>
 shiori serve [--port <1-65535>]
 shiori mcp [--port <1-65535>]
 ```
@@ -63,6 +64,11 @@ shiori mcp [--port <1-65535>]
 `shiori mcp`を起動するクライアント設定を出力します。`config init`は
 `config\shiori.ini`が存在しない場合だけ指定言語で作成します。インストーラーが
 これを実行するため、アップグレード時も既存の設定を保持します。
+
+`autostart enable`は、現在のユーザーのサインイン時に同じフォルダーの
+`Shiori.Tray.exe`を起動するタスクを、タスクスケジューラへ登録します。管理者権限は
+不要です。`autostart disable`は登録を削除し、`autostart status`は登録の有無を
+表示します。インストーラーも同じコマンドを実行します。
 
 `workspace add`はワークスペースを登録し、コンソールに進捗を表示しながら
 インデックスを自動的に再構築します。登録済みワークスペースがMCPアクセス境界です。

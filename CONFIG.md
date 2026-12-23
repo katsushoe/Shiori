@@ -11,8 +11,10 @@ DPAPI-protected file. Shiori does not read environment variables.
 The tray reads the same `general.language` setting as the CLI. Run
 `Shiori.Tray.exe --port 42000` from the installation's `bin` folder to control a
 custom port; use the same port in MCP client configuration. The default is 39473.
-MSI's `AUTOSTART=1` (default) registers the tray in the current user's Run key;
-`AUTOSTART=0` omits it. ZIP extraction does not register autostart.
+MSI's `AUTOSTART=1` (default) registers a Task Scheduler entry named
+`Shiori Tray <user SID>` that starts the tray when the current user signs in;
+`AUTOSTART=0` omits it. ZIP extraction does not register autostart; run
+`shiori autostart enable` to register it.
 The tray checks health every five seconds. Exiting it leaves the server running;
 stopping the server requires the separate Stop action. A legacy server without
 the new local control pipe cannot be stopped from the tray.
