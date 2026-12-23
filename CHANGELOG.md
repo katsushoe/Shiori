@@ -4,6 +4,8 @@ All notable changes to Shiori are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.9] - 2026-12-24
+
 ### Fixed
 
 - The tray tried to start the server only once at sign-in. When the server
